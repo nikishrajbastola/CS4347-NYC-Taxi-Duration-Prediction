@@ -9,6 +9,8 @@
 
 **Project at a glance:** The analysis audits nearly **90 million trip records**, trains a constant-median baseline, a tuned Decision Tree and several Random Forest specifications, then evaluates the selected Random Forest on **8.28 million previously held-out trips**. A separate, leakage-aware geographic feature experiment examines whether prior trips along the same pickup–destination route improve predictions.
 
+**A report-style research overview:** Complete methodology, dataset accounting, comparisons, visual evidence, diagnostic analysis, reproducibility, individual contributions, and references are provided below, with links to code and results.
+
 **Start here:** [Key results](#executive-summary) · [Methods and leakage controls](#study-design-and-methods) · [Figures](#primary-results) · [What the findings mean](#interpretation-and-limitations) · [Reproduction](#reproducibility) · [Evidence map](#evidence-and-project-files)
 
 ---
@@ -162,6 +164,14 @@ These rates refer specifically to **duration filtering**, not all cleaning reaso
 
 
 
+### Data quality across all 24 source months
+
+![Monthly raw versus cleaned TLC Yellow Taxi trips, January 2024–December 2025](figures/monthly_raw_clean_counts.svg)
+
+*Figure. Official monthly TLC record counts before and after the study's sequential cleaning rules. Reproduced from [monthly cleaning counts](results/monthly_cleaning_counts.csv), not from a sampled dataset.*
+
+The average retained share across the entire corpus was **98.40%** (88,455,411 of 89,892,322 records). Monthly variation is also documented in the [retention chart](figures/monthly_retention.svg). The study distinguished removal due to observed duration from other integrity and boundary checks; excluding long trips narrows the population to which reported accuracy applies.
+
 ### Chronological partitioning and label availability
 
 To avoid estimating performance with future information in training, the project uses **chronological rather than random** splits.
@@ -273,6 +283,20 @@ The exploratory analysis investigated trip counts, duration distribution, time-o
 
 
 
+### Observed training-period duration distribution and seasonality
+
+The exploratory sample used **5,000 randomly selected source records per available training month**, collected before the main model development. The early exploratory notebook reports 79,155 positive-duration, known-zone records before the final 120-minute duration restriction. Its duration distribution was right-skewed.
+
+![Quantiles of observed trip durations from the exploratory sample](figures/training_duration_quantiles.svg)
+
+*Figure. Training-period descriptive quantiles: median **12.75 min**, 95th percentile **41.82 min**, 99th percentile **67.50 min**, and 99.9th percentile **111.75 min**. This depicts quantile landmarks, not a histogram or held-out test distribution.*
+
+![Median trip duration by season in the training exploration sample](figures/training_seasonal_medians.svg)
+
+*Figure. Exploratory seasonal medians range from winter (**12.10 min**) to fall (**13.68 min**). Sample counts and medians are available in [seasonal summary CSV](results/training_seasonal_duration_summary.csv). Seasonal boxplots in Notebook 01 show substantial overlap, so these descriptive differences alone cannot demonstrate a model-accuracy advantage.*
+
+The full exploratory plots (duration histogram, median duration by pickup hour, four-season boxplot and distance-duration diagnostic) are recorded in [Notebook 01](notebooks/01_Exploratory_Data_Analysis.ipynb). Completed meter distance was explored diagnostically but not used as an input to the pickup-time prediction models.
+
 ### Error diagnostics of the selected Random Forest
 
 Notebook 07 assessed validation errors by several subgroup definitions:
@@ -290,6 +314,14 @@ Across the **15 highest-volume pickup zones**, the selected Random Forest's vali
 **Evidence:** [Grouped-error notebook](notebooks/07_Grouped_Error_Analysis.ipynb).
 
 ---
+
+### Geographic heterogeneity in the selected model's errors
+
+![Validation error for the fifteen busiest pickup zones](figures/mae_by_pickup_zone.svg)
+
+*Figure. Random Forest MAE (minutes) by the **15 largest pickup-zone groups**, ranked by validation trip count. Each bar is supported by the [zone-group metrics CSV](results/validation_mae_by_pickup_zone_top15.csv). The contrast is substantial: zone **237 = 5.43 min MAE** (384,291 validation trips), compared with zone **132 = 11.65 min MAE** (358,590 trips).*
+
+The grouped-error evaluation also measured all **24 pickup hours**, **two pickup months**, **259 pickup zones**, **260 destination zones** and **44,866 observed zone pairs**. [Hourly metrics](results/errors_by_pickup_hour.csv) and [Notebook 07](notebooks/07_Grouped_Error_Analysis.ipynb) provide the underlying measurements. These results establish subgroup differences, but do not identify congestion or geography as verified causal explanations.
 
 ## Interpretation and limitations
 
@@ -330,7 +362,9 @@ All eight executed notebooks are linked in reading order. Each corresponds to a 
 
 **Machine-readable results:** [Full validation comparisons](results/validation_model_comparison.csv) · [Final test metrics](results/final_model/final_test_metrics.csv) · [Frozen selection](results/final_model/frozen_model_selection.json) · [Route-feature metrics](results/route_feature_summary.csv) · [RF specification](results/rf_selected_config.json).
 
-**Rendered research figures:** [Validation comparison](figures/validation_mae.svg) · [Locked test](figures/final_test_mae.svg) · [Random Forest tuning](figures/rf_candidate_tuning.svg) · [Route-history comparison](figures/route_history_mae.svg) · [Route experiment per fold](figures/route_fold_comparison.svg) · [Chronological evaluation](figures/temporal_evaluation_design.svg) · [Monthly data retention](figures/monthly_retention.svg) · [Hourly error analysis](figures/mae_by_pickup_hour.svg).
+**Rendered research figures:** [Validation comparison](figures/validation_mae.svg) · [Locked test](figures/final_test_mae.svg) · [Random Forest tuning](figures/rf_candidate_tuning.svg) · [Route-history comparison](figures/route_history_mae.svg) · [Route experiment per fold](figures/route_fold_comparison.svg) · [Chronological evaluation](figures/temporal_evaluation_design.svg) · [Monthly data retention](figures/monthly_retention.svg) · [Raw vs cleaned monthly volume](figures/monthly_raw_clean_counts.svg) · [Training duration quantiles](figures/training_duration_quantiles.svg) · [Training seasonal medians](figures/training_seasonal_medians.svg) · [Hourly error analysis](figures/mae_by_pickup_hour.svg) · [Zone-level errors](figures/mae_by_pickup_zone.svg).
+
+**Additional audit files:** [RF forward folds](results/rf_forward_folds.csv) · [Route-feature fold results](results/route_feature_folds.csv) · [Monthly cleaning counts](results/monthly_cleaning_counts.csv) · [Seasonal EDA](results/training_seasonal_duration_summary.csv) · [Errors by pickup hour](results/errors_by_pickup_hour.csv) · [Errors by pickup zone](results/validation_mae_by_pickup_zone_top15.csv).
 
 The formal **final report PDF, presentation PowerPoint and additional exported charts/audits** are included in the team's separate Canvas submission package; **they have not yet been uploaded to this GitHub repository**. The README intentionally points only to repository files that are available here.
 
