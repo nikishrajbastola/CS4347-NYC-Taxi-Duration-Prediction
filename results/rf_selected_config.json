@@ -1,0 +1,17 @@
+{
+  "name": "RF_C_compact",
+  "n_estimators": 80,
+  "max_depth": 24,
+  "min_samples_leaf": 50,
+  "max_features": 0.7,
+  "feature_set": "compact",
+  "selected_features": [
+    "pickup_hour",
+    "pickup_weekday",
+    "pickup_month",
+    "PULocationID",
+    "DOLocationID"
+  ],
+  "selection_basis": "lowest weighted MAE across May-August 2025 forward folds",
+  "fold_weighted_mae_minutes": 7.123509386303512
+}
