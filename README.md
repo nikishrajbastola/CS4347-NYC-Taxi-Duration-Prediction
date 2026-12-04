@@ -22,6 +22,26 @@ The Random Forest was selected using validation performance. Its separately lock
 
 A separate **May–August forward-fold development experiment** added past-only pickup–destination historical medians to a Decision Tree, reducing weighted MAE from **7.403 to 4.641 minutes (37.3%)** across 16,006,278 scored rows. This is *not* a new held-out test result and should not be directly compared to November–December test MAE.
 
+## Key figures
+
+### Model comparison on the validation period
+
+![Bar chart of model validation MAE: median 9.795, Decision Tree 8.005, and Random Forest 7.715 minutes](figures/validation_mae.svg)
+
+*All three models are compared on the same September–October 2025 validation partition (8,478,809 trips); lower is better.*
+
+### Locked held-out test
+
+![Random Forest final held-out test MAE: 7.953 minutes](figures/final_test_mae.svg)
+
+*November–December 2025: 8,281,855 eligible test trips. The selected Random Forest also achieved 11.936-minute RMSE and 44.40% predictions within five minutes.*
+
+### Historical route-duration feature (development experiment)
+
+![Decision Tree MAE improves from 7.403 to 4.641 minutes with a past-only route-history feature](figures/route_history_mae.svg)
+
+*Paired May–August 2025 forward folds (16,006,278 scored rows); MAE improved by 37.3%. This result is development-only and is not an additional held-out test score.*
+
 ## Notebooks
 
 Run the eight notebooks in numerical order; all are available in the `notebooks/` directory:
