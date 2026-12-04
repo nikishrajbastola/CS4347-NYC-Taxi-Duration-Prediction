@@ -69,6 +69,14 @@ The final test MAE was **0.238 minute** (about **3.1%**) higher than the same mo
 
 **Evidence:** [Held-out metrics CSV](results/final_model/final_test_metrics.csv) · [Pre-test frozen selection](results/final_model/frozen_model_selection.json) · [Final evaluation notebook](notebooks/06_Final_Model_And_Test.ipynb).
 
+### Random Forest candidate selection across forward-time folds
+
+![Random Forest tuning comparison: weighted May–August MAE for RF_A_full, RF_B_full and RF_C_compact](figures/rf_candidate_tuning.svg)
+
+*Figure 3. Three pre-specified RF configurations evaluated over May–August 2025 expanding development folds. The full-versus-compact performance gap is effectively zero (0.000007 minute).*
+
+
+
 ### 3. Historical route statistics — a separate development experiment
 
 ![Decision Tree MAE on paired May–August 2025 forward folds decreases from 7.403 to 4.641 minutes using historical route duration](figures/route_history_mae.svg)
@@ -97,6 +105,14 @@ The gain appears across the individual fold comparisons:
 **Evidence:** [Saved experiment summary](results/route_feature_summary.csv) · [Route feature notebook](notebooks/08_Route_History_Experiment.ipynb).
 
 ---
+
+### Fold-by-fold robustness of the historical route feature
+
+![Side-by-side fold comparison for May, June, July and August 2025](figures/route_fold_comparison.svg)
+
+*Figure 5. The historical route statistic improves Decision Tree MAE in every tested development fold. This figure does not represent a separate final held-out evaluation.*
+
+
 
 ## Study design and methods
 
@@ -138,6 +154,14 @@ These rates refer specifically to **duration filtering**, not all cleaning reaso
 
 **Evidence:** [EDA notebook](notebooks/01_Exploratory_Data_Analysis.ipynb) · [Cleaning audit notebook](notebooks/02_Data_Cleaning.ipynb).
 
+### Chronological evaluation at a glance
+
+![Research evaluation timeline showing separate training, validation and held-out test periods](figures/temporal_evaluation_design.svg)
+
+*Figure 6. All observed periods and the number of eligible trips in each partition. May–August forward folds were used inside development; November–December remained held out for final evaluation.*
+
+
+
 ### Chronological partitioning and label availability
 
 To avoid estimating performance with future information in training, the project uses **chronological rather than random** splits.
@@ -158,6 +182,14 @@ The September–October validation also applies additional label-availability or
 Within development, four expanding forward folds score May, June, July and August 2025. Features derived from labels must respect the available history *at the time of each fold*. The final test remains outside the tuning workflow.
 
 **Evidence:** [Chronological split notebook](notebooks/03_Chronological_Splits.ipynb).
+
+### Data retention across source months
+
+![Twenty-four-month data-cleaning retention percentages](figures/monthly_retention.svg)
+
+*Figure 7. Retention after sequential quality filters, calculated separately for each month. The chart documents changing data quality rather than concealing it behind a corpus-wide average. [Cleaning notebook](notebooks/02_Data_Cleaning.ipynb).*
+
+
 
 ### Feature design
 
@@ -233,6 +265,14 @@ The exploratory analysis investigated trip counts, duration distribution, time-o
 - Seasonal duration distributions were visualized descriptively. Those figures should **not** be mistaken for four-season held-out model evaluations.
 - Recorded trip distance was used diagnostically during exploration but excluded from pickup-time model predictors.
 
+### Variation in error across the day
+
+![Selected Random Forest validation MAE across the 24 pickup hours](figures/mae_by_pickup_hour.svg)
+
+*Figure 8. Pickup-hour MAE from the full September–October validation evaluation. Errors are lower at several overnight hours and higher during some morning and afternoon periods. This is descriptive association, not a direct causal traffic analysis.*
+
+
+
 ### Error diagnostics of the selected Random Forest
 
 Notebook 07 assessed validation errors by several subgroup definitions:
@@ -290,7 +330,7 @@ All eight executed notebooks are linked in reading order. Each corresponds to a 
 
 **Machine-readable results:** [Full validation comparisons](results/validation_model_comparison.csv) · [Final test metrics](results/final_model/final_test_metrics.csv) · [Frozen selection](results/final_model/frozen_model_selection.json) · [Route-feature metrics](results/route_feature_summary.csv) · [RF specification](results/rf_selected_config.json).
 
-**Rendered summary figures:** [Model comparison](figures/validation_mae.svg) · [Locked test](figures/final_test_mae.svg) · [Route-history comparison](figures/route_history_mae.svg).
+**Rendered research figures:** [Validation comparison](figures/validation_mae.svg) · [Locked test](figures/final_test_mae.svg) · [Random Forest tuning](figures/rf_candidate_tuning.svg) · [Route-history comparison](figures/route_history_mae.svg) · [Route experiment per fold](figures/route_fold_comparison.svg) · [Chronological evaluation](figures/temporal_evaluation_design.svg) · [Monthly data retention](figures/monthly_retention.svg) · [Hourly error analysis](figures/mae_by_pickup_hour.svg).
 
 The formal **final report PDF, presentation PowerPoint and additional exported charts/audits** are included in the team's separate Canvas submission package; **they have not yet been uploaded to this GitHub repository**. The README intentionally points only to repository files that are available here.
 
