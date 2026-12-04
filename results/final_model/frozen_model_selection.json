@@ -1,0 +1,8 @@
+{
+  "winner": "Random Forest",
+  "criterion": "lower full Sept-Oct 2025 validation MAE",
+  "tree_validation_MAE": 8.004649464729138,
+  "rf_validation_MAE": 7.715019771364345,
+  "refit_rows": 440000,
+  "test_period": "Nov-Dec 2025"
+}
