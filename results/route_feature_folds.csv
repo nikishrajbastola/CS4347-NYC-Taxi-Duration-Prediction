@@ -1,0 +1,9 @@
+model,fold,rows,MAE_minutes,RMSE_minutes
+Tree_original,1,4487617,7.544210,10.847766
+Tree_route_history,1,4487617,4.771229,7.605624
+Tree_original,2,4218947,7.375411,10.519871
+Tree_route_history,2,4218947,4.598046,7.345698
+Tree_original,3,3808430,7.302564,10.421653
+Tree_route_history,3,3808430,4.581514,7.272389
+Tree_original,4,3491284,7.362852,10.601425
+Tree_route_history,4,3491284,4.590869,7.383671
