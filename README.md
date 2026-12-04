@@ -24,7 +24,7 @@ A separate **May–August forward-fold development experiment** added past-only 
 
 ## Notebooks
 
-Run the eight notebooks in numerical order; all are available at the repository root:
+Run the eight notebooks in numerical order; all are available in the `notebooks/` directory:
 
 1. `01_Exploratory_Data_Analysis.ipynb` — source inventory and EDA
 2. `02_Data_Cleaning.ipynb` — sequential cleaning and audit
@@ -37,7 +37,7 @@ Run the eight notebooks in numerical order; all are available at the repository 
 
 ## Data and setup
 
-The raw TLC dataset is too large for this repository. See [DATASET_ACCESS.md](DATASET_ACCESS.md) for the official source, all 24 month download instructions, and limitations. Install packages from `requirements.txt` in Python 3.12. The notebooks expect to be run from the project root with `data/raw`, `data/reference`, and derived files in `data/cleaned` and `data/splits`.
+The raw TLC dataset is too large for this repository. See [DATASET_ACCESS.md](DATASET_ACCESS.md) for the official source, all 24 month download instructions, and limitations. Install packages from `requirements.txt` in Python 3.12. The notebooks expect the working directory to be the project root (not the `notebooks/` subdirectory) with `data/raw`, `data/reference`, and derived files in `data/cleaned` and `data/splits`.
 
 Saved selected results are under `results/`. The final-test metrics and frozen pre-test model choice are under `results/final_model/`.
 
