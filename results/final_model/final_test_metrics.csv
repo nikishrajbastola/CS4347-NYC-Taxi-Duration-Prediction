@@ -1,0 +1,2 @@
+model,refit_rows,test_rows,MAE_minutes,RMSE_minutes,within_5_minutes_percent,fit_seconds,evaluation_seconds
+Random Forest,440000,8281855,7.952570013520998,11.936260345453372,44.39509023038921,236.46030310000015,45.852929799999856
