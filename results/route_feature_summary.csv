@@ -1,0 +1,3 @@
+model,folds,weighted_MAE_minutes,weighted_RMSE_minutes,total_scored_rows
+Tree_original,4.0,7.4026643482126415,10.607466786642508,16006278.0
+Tree_route_history,4.0,4.641101672259703,7.410524084652761,16006278.0
