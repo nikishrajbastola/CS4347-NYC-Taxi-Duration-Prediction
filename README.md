@@ -1,147 +1,363 @@
-# Predicting NYC Yellow Taxi Trip Duration
+# NYC Yellow Taxi Trip Duration Prediction
+### Time-aware machine learning on 89.9 million trip records | January 2024–December 2025
 
-**Time-aware machine learning on 89.9 million NYC taxi records (2024–2025)**
+**Texas State University · CS 4347 · Fall 2026**  
+**Instructor:** Dr. Jelena Tešić  
+**Project team:** Nikish Bastola · Dhiraj Karki · Nojan Devkota
 
-*CS 4347 · Texas State University · Fall 2026 · Instructor: Dr. Jelena Tešić*
+> **Research question:** How well can we predict the duration of an NYC yellow taxi trip *at pickup*, using time and geographic features, while avoiding information leakage and evaluating generalization to later months?
 
-**Authors:** Nikish Bastola · Dhiraj Karki · Nojan Devkota
+**Project at a glance:** The analysis audits nearly **90 million trip records**, trains a constant-median baseline, a tuned Decision Tree and several Random Forest specifications, then evaluates the selected Random Forest on **8.28 million previously held-out trips**. A separate, leakage-aware geographic feature experiment examines whether prior trips along the same pickup–destination route improve predictions.
 
-> **Research question.** How accurately can we estimate a yellow taxi trip's duration **at pickup**, using pickup time and geographic information, without letting future trips or post-trip variables enter model fitting?
-
-## Findings at a glance
-
-| Research result | Value | Evaluation setting |
-|:---|---:|:---|
-| Cleaned study population | **88,455,411 trips** | Jan 2024–Dec 2025 |
-| Selected Random Forest validation MAE | **7.715 min** | Sep–Oct 2025, 8,478,809 trips |
-| **Locked Random Forest test MAE** | **7.953 min** | **Nov–Dec 2025, 8,281,855 trips** |
-| Test trips predicted within ±5 min | **44.40%** | Same locked test |
-| Historical route feature: tree MAE reduction | **37.3%** | **Separate** May–Aug 2025 development experiment |
-
-**Main conclusion:** A compact Random Forest improved validation MAE over both a constant-median benchmark and a tuned Decision Tree. In a separate forward-time experiment, a leakage-aware historical origin–destination duration feature substantially reduced Decision Tree errors. **The route-feature improvement is not a held-out test result.**
+**Start here:** [Key results](#executive-summary) · [Methods and leakage controls](#study-design-and-methods) · [Figures](#primary-results) · [What the findings mean](#interpretation-and-limitations) · [Reproduction](#reproducibility) · [Evidence map](#evidence-and-project-files)
 
 ---
 
-## 1. Results: three comparisons worth seeing
+## Executive summary
 
-### A. Baselines versus selected Random Forest
+| Quantity | Verified outcome | Why it matters |
+|---|---:|---|
+| Raw TLC Yellow Taxi trip records | **89,892,322** | Covers 24 source months (2024–2025) |
+| Cleaned, eligible records | **88,455,411** | Sequential quality filters retained 98.40% |
+| Model-development training population | **71,689,412** | Earlier months, before Sep 2025 |
+| Main validation population | **8,478,809** | Sep–Oct 2025; same records for model comparison |
+| **Locked final test population** | **8,281,855** | **Nov–Dec 2025; kept out of model selection** |
+| **Best validation model** | **Random Forest (7.715-min MAE)** | Better MAE than both study baselines |
+| **Final held-out performance** | **7.953-min MAE; 11.936-min RMSE** | RF performance on future test months |
+| Final test within ±5 minutes | **44.40%** | Practical prediction tolerance |
+| Separate route-history experiment | **7.403 → 4.641-min MAE** | **37.3%** improvement in paired *development* folds |
 
-![Bar chart comparing validation MAE of median baseline 9.795 minutes, Decision Tree 8.005 minutes, and Random Forest 7.715 minutes](figures/validation_mae.svg)
+**Principal findings**
 
-*Figure 1. Lower is better. Each model was scored on the same 8,478,809 eligible trips from September–October 2025.*
+1. On the same September–October validation period, Random Forest improved MAE from **9.795** minutes (constant median) and **8.005** minutes (tuned tree) to **7.715** minutes.
+2. The **selected and frozen** compact Random Forest produced **7.953-minute MAE** on November–December 2025. Test error was slightly higher than validation error: the holdout did not simply reproduce the development score.
+3. A separate experiment using **historical pickup–destination median duration with fallback statistics** reduced Decision Tree forward-fold MAE by **37.3%**. It was not deployed as the final test model; treating its **4.641-minute** development result as a held-out test score would be incorrect.
 
-| Model | MAE ↓ (min) | RMSE ↓ (min) | Within ±5 min ↑ |
+**Interpretive caution:** The work predicts durations for **cleaned trips lasting more than 0 and at most 120 minutes**, and assumes the recorded destination zone is known at pickup. Results are not a claim about all possible taxi journeys or all seasons.
+
+---
+
+## Primary results
+
+### 1. Model comparison — same validation set
+
+![Model MAE on September–October 2025 validation: median 9.795, Decision Tree 8.005, Random Forest 7.715 minutes](figures/validation_mae.svg)
+
+*Figure 1. Validation-period MAE (minutes; lower is better), evaluated on all **8,478,809** eligible trips from September–October 2025.*
+
+| Model | MAE ↓ | RMSE ↓ | Predictions within ±5 min ↑ |
 |---|---:|---:|---:|
-| Constant median | 9.795 | 15.292 | 40.64% |
-| Tuned Decision Tree | 8.005 | 11.823 | 43.42% |
-| **Selected Random Forest** | **7.715** | **11.497** | **45.52%** |
+| Constant median | 9.795 min | 15.292 min | 40.64% |
+| Tuned Decision Tree | 8.005 min | 11.823 min | 43.42% |
+| **Selected Random Forest** | **7.715 min** | **11.497 min** | **45.52%** |
 
-The selected Random Forest reduced validation MAE by approximately **21.2%** relative to the constant median and **3.6%** relative to the tuned tree. See the [source metrics](results/validation_model_comparison.csv) and [modeling notebooks](notebooks/).
+The selected Random Forest reduced mean absolute error by approximately **21.24% relative to the constant predictor** and **3.62% relative to the tuned Decision Tree**. These are **validation** comparisons, made before the final holdout was scored.
 
-### B. Final evaluation on previously held-out months
+**Evidence:** [Validation model results CSV](results/validation_model_comparison.csv) · [Decision Tree notebook](notebooks/04_Baseline_Models_Nikish.ipynb) · [Random Forest notebook](notebooks/05_Random_Forest_Feature_Selection.ipynb).
 
-![Bar chart showing selected Random Forest locked test MAE of 7.953 minutes](figures/final_test_mae.svg)
+### 2. Final locked model — future-period test
 
-*Figure 2. The selected model was frozen before evaluating the November–December 2025 holdout.*
+![Final held-out November–December 2025 Random Forest MAE: 7.953 minutes](figures/final_test_mae.svg)
 
-| Final model | Test rows | MAE (min) | RMSE (min) | Within ±5 min |
+*Figure 2. Frozen model evaluated on **8,281,855** held-out November–December 2025 trips.*
+
+| Frozen specification | Final refit size | Test MAE ↓ | Test RMSE ↓ | Within ±5 min ↑ |
 |---|---:|---:|---:|---:|
-| RF_C_compact | 8,281,855 | **7.953** | **11.936** | **44.40%** |
+| **RF_C_compact** | 440,000 rows | **7.953 min** | **11.936 min** | **44.40%** |
 
-The test MAE exceeded the September–October validation MAE by **0.238 minute**, consistent with some period-to-period performance variation. The test period covers only two months, so this is **not** evidence of accuracy in every season.
+The final test MAE was **0.238 minute** (about **3.1%**) higher than the same model's September–October validation MAE. This is a useful, observable generalization difference across time periods, not evidence of universally stable accuracy. The recorded final run took approximately **236.46 seconds** to refit and **45.85 seconds** to evaluate on its hardware; these timings are not portable benchmarks.
 
-**Audit trail:** [Final test output](results/final_model/final_test_metrics.csv) · [Frozen selection record](results/final_model/frozen_model_selection.json) · [Test notebook](notebooks/06_Final_Model_And_Test.ipynb).
+**Evidence:** [Held-out metrics CSV](results/final_model/final_test_metrics.csv) · [Pre-test frozen selection](results/final_model/frozen_model_selection.json) · [Final evaluation notebook](notebooks/06_Final_Model_And_Test.ipynb).
 
-### C. Follow-up feature experiment: past-only route history
+### 3. Historical route statistics — a separate development experiment
 
-![Bar chart showing historical route-duration feature improves tree MAE from 7.403 to 4.641 minutes](figures/route_history_mae.svg)
+![Decision Tree MAE on paired May–August 2025 forward folds decreases from 7.403 to 4.641 minutes using historical route duration](figures/route_history_mae.svg)
 
-*Figure 3. Paired May–August 2025 forward folds, with 16,006,278 scored trips in each condition.*
+*Figure 3. Paired historical-feature experiment: **four May–August 2025 forward-time folds** and **16,006,278 scored trips** per model.*
 
-| Decision Tree specification | Forward-fold weighted MAE |
+| Decision Tree variant | Weighted MAE ↓ | Weighted RMSE ↓ |
+|---|---:|---:|
+| Original inputs | 7.403 min | 10.607 min |
+| Original inputs + historical route median | **4.641 min** | **7.411 min** |
+| Relative MAE reduction | **37.3%** | — |
+
+The historical signal uses the median duration for the observed **(pickup zone, destination zone)** pair. Where that route has insufficient previous history, the feature falls back to the pickup-zone median, then the global historical median. For training samples, the historical feature uses **earlier labeled calendar months** rather than each trip's own target; scoring folds use only history available prior to their scoring period.
+
+The gain appears across the individual fold comparisons:
+
+| Scored month (2025) | Original tree MAE | Route-feature tree MAE |
+|---|---:|---:|
+| May | 7.544 | **4.771** |
+| June | 7.375 | **4.598** |
+| July | 7.303 | **4.582** |
+| August | 7.363 | **4.591** |
+
+> **Important separation:** These are paired **development-fold** results for the Decision Tree, **not** a November–December 2025 held-out test result. We did not test this enhanced tree against the selected Random Forest on identical September–October validation data, or replace the frozen final model with it. Thus **4.641 minutes must not be presented as the final test MAE**.
+
+**Evidence:** [Saved experiment summary](results/route_feature_summary.csv) · [Route feature notebook](notebooks/08_Route_History_Experiment.ipynb).
+
+---
+
+## Study design and methods
+
+### Target, problem framing and source
+
+This is a **supervised regression** task. The response variable is the elapsed time between the recorded drop-off and pickup timestamps, expressed in **minutes**. The intended estimate is produced at pickup time, when the traveler may be deciding when to depart or planning an arrival.
+
+The data come from the **NYC Taxi and Limousine Commission (TLC)** public Yellow Taxi Trip Record releases for **January 2024–December 2025**. Trip records include timestamps and zone identifiers alongside other journey information. Post-trip outcomes, such as total paid fare or measured trip distance, were **not supplied as predictors**.
+
+**Source:** [NYC TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page) · [TLC data dictionary](https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_trip_records_yellow.pdf).
+
+### Preprocessing and population accounting
+
+Notebook 02 implements sequential data-quality checks: timestamp integrity, problematic local clock changes, pickup-month membership, allowable trip duration, valid pickup and destination zone identifiers, and exact duplicates.
+
+| Dataset accounting | Number of records |
 |---|---:|
-| Original features | 7.403 min |
-| + Past-only route-duration median | **4.641 min** |
-| **Relative MAE reduction** | **37.3%** |
+| Total raw records | 89,892,322 |
+| Invalid/nonpositive duration removed | 557,205 |
+| Duration above 120 minutes removed | 81,133 |
+| Invalid pickup zone removed | 246,804 |
+| Invalid destination zone removed | 525,289 |
+| Unresolved local-clock issue removed | 25,841 |
+| Out-of-month pickup removed | 634 |
+| Exact duplicates removed | 5 |
+| **Total sequential exclusions** | **1,436,911** |
+| **Cleaned retained records** | **88,455,411** |
 
-The added feature is the historical median duration for a **pickup-zone → destination-zone** pair, falling back to a pickup-zone median and then a global median when history is sparse. Training-row values use **earlier labeled months only**; scoring mappings use only history available before each scored fold.
+These are **sequential exclusion categories**: counts correspond to the filter at which a row was removed, not independent overlapping error flags. They must not be summed as if each problem were measured against the original dataset separately.
 
-**Interpretation boundary:** This compares two trees on identical *development* folds. We did **not** claim that the enhanced tree achieved 4.641-minute MAE on the November–December holdout or that it beat the final RF on an identical held-out test. See [experiment metrics](results/route_feature_summary.csv) and [Notebook 08](notebooks/08_Route_History_Experiment.ipynb).
+**Duration-based exclusion on evaluation months:**
 
----
+| Evaluation period | Raw rows | Duration (≤0 or >120 min) excluded | Share of raw |
+|---|---:|---:|---:|
+| Sep–Oct 2025 | 8,679,714 | 133,383 | 1.54% |
+| Nov–Dec 2025 | 8,486,450 | 128,864 | 1.52% |
 
-## 2. Study design and leakage controls
+These rates refer specifically to **duration filtering**, not all cleaning reasons. The duration filter uses the outcome itself, so the resulting evaluation population is restricted to eligible durations.
 
-| Stage | Period | Eligible records | Purpose |
+**Evidence:** [EDA notebook](notebooks/01_Exploratory_Data_Analysis.ipynb) · [Cleaning audit notebook](notebooks/02_Data_Cleaning.ipynb).
+
+### Chronological partitioning and label availability
+
+To avoid estimating performance with future information in training, the project uses **chronological rather than random** splits.
+
+| Partition | Calendar range | Eligible records | Purpose |
 |---|---|---:|---|
-| Source data | Jan 2024–Dec 2025 | **89,892,322 raw** | Original TLC monthly Parquet files |
-| After preprocessing | Jan 2024–Dec 2025 | **88,455,411 cleaned** | Data integrity and eligible durations |
-| Development training | Jan 2024–Aug 2025 | 71,689,412 | Earlier observations for model development |
-| Model comparison | Sep–Oct 2025 | 8,478,809 | Select model before test |
-| **Locked holdout** | **Nov–Dec 2025** | **8,281,855** | Final one-time evaluation |
+| Development training | Jan 2024–Aug 2025 | 71,689,412 | Earlier training observations |
+| Model-selection validation | Sep–Oct 2025 | 8,478,809 | Compare models and lock final selection |
+| **Held-out final test** | **Nov–Dec 2025** | **8,281,855** | One final generalization estimate |
+| Eligible final refit pool | Jan 2024–Oct 2025 | 80,169,654 | Training pool available at final cutoff |
 
-**Chronological validation:** Model selection additionally used four expanding forward folds with scored months **May, June, July, and August 2025**. Fold preprocessing was refit without accessing future scoring rows or labels. Boundary records whose drop-off labels were not available at a cutoff were purged.
+**Why some totals differ:** An initial training boundary excluded **1,433** trips whose drop-off labels crossed September 1. Those observations were eligible before the later November 1 refit cutoff. Consequently:
 
-**Computational design:** Model fitting used a month-balanced sample of **400,000 rows**; the final refit used **440,000**. Validation and test metrics used the **entire eligible** period, not the balanced fitting sample. The final refit eligibility pool differs from the simple training-plus-validation sum by **1,433** previously label-purged trips that became available before the later cutoff.
+`71,689,412 + 8,478,809 + 1,433 = 80,169,654`.
 
-**Available at pickup:** Pickup hour, weekday, month and pickup/destination zone identifiers. The compact RF used **five predictors**, 80 trees, maximum depth 24, minimum leaf 50, and `max_features=0.7`. **Excluded:** drop-off time, recorded completed-trip distance, fare, tip, payment and other post-trip variables. See the [saved model specification](results/rf_selected_config.json).
+The September–October validation also applies additional label-availability or boundary purging (3,902 otherwise cleaned records). These cutoffs are documented instead of silently treating all trips near a boundary as immediately labeled.
 
-**Cleaning scope:** Invalid timestamps and zones, duplicates, problematic local clock changes, and durations outside **(0, 120] minutes** were excluded. Accuracy results describe this cleaned population, not all raw trips.
+Within development, four expanding forward folds score May, June, July and August 2025. Features derived from labels must respect the available history *at the time of each fold*. The final test remains outside the tuning workflow.
+
+**Evidence:** [Chronological split notebook](notebooks/03_Chronological_Splits.ipynb).
+
+### Feature design
+
+The core candidate inputs describe **when** and **where** the ride begins and where it is recorded as going:
+
+| Input | Purpose | Availability assumption |
+|---|---|---|
+| Pickup hour | Time-of-day effects | Known at pickup |
+| Pickup weekday | Weekly patterns | Known at pickup |
+| Pickup month | Calendar and seasonal patterns | Known at pickup |
+| Weekend indicator | Calendar abstraction in full candidate | Derivable at pickup |
+| Season | Calendar abstraction in full candidate | Derivable at pickup |
+| PULocationID | Origin taxi-zone category | Known at pickup |
+| DOLocationID | Destination taxi-zone category | **Assumed known at pickup** |
+
+Zone identifiers are **categorical**, not numeric distances. The Decision Tree pipeline used one-hot encoding for categories; Random Forest comparisons likewise treated categorical expansion inside the modeling pipeline.
+
+**Not used as ordinary prediction features:** recorded completed-trip distance, drop-off timestamp, recorded fare, tips, payment or any variables that would only be known after the trip.
+
+### Models and hyperparameter selection
+
+**Constant median:** Predicts the training-sample median trip duration (**12.95 minutes**) for every eligible ride. The median is a natural absolute-error benchmark because it minimizes the sum of absolute deviations.
+
+**Decision Tree:** A supervised partition-based regressor with hyperparameters chosen using weighted forward-fold MAE. Four depth/leaf configurations were compared; the selected baseline used `max_depth=16` and `min_samples_leaf=100` (weighted forward-fold MAE approximately **7.388 minutes**).
+
+**Random Forest:** An ensemble of decision trees, tested with **three fixed candidate configurations** and a focused comparison between full (seven predictors) and compact (five predictors) representations:
+
+| Candidate | Trees | Maximum depth | Minimum leaf | Predictor set | Weighted May–Aug MAE ↓ |
+|---|---:|---:|---:|---|---:|
+| RF_A_full | 60 | 18 | 20 | 7 features | 7.230882 |
+| RF_B_full | 80 | 24 | 50 | 7 features | 7.123516 |
+| **RF_C_compact** | **80** | **24** | **50** | **5 features** | **7.123509** |
+
+RF_C_compact additionally used `max_features=0.7`; its retained features were pickup hour, weekday, month and both zone identifiers. The difference between RF_B_full and RF_C_compact is approximately **0.000007 minute**—effectively a **tie**, *not* a meaningful demonstration that five features are more accurate. The smaller feature specification was therefore selected without overstating the advantage.
+
+The main September–October validation then compared the tuned tree and selected RF on the **same full evaluation partition**; the RF was frozen for the November–December final test.
+
+**Study scope:** This is a focused full-versus-compact feature ablation. A broader multi-stage ablation grid envisioned earlier was not fully executed and is not reported as though it were.
+
+**Evidence:** [Baseline notebook](notebooks/04_Baseline_Models_Nikish.ipynb) · [RF notebook](notebooks/05_Random_Forest_Feature_Selection.ipynb) · [Model config](results/rf_selected_config.json).
+
+### Training scale and metrics
+
+Model-fitting samples were deliberately smaller than the raw corpus to control computational cost:
+
+- **Model development:** month-balanced training sample of **400,000** trips (up to 20,000 observations per year-month; seed 4347).
+- **Final refit:** **440,000** eligible training records.
+- **Validation and test:** **all eligible trips** in their respective periods, not 400,000-row samples.
+
+The month-balanced fitting sample improves temporal coverage for training, but its month frequencies **do not represent actual passenger demand**.
+
+The study reports three complementary accuracy measures:
+
+| Metric | Definition | Interpretation |
+|---|---|---|
+| **MAE** | Mean absolute difference between predicted and observed minutes | Average absolute error, easy to interpret in minutes |
+| **RMSE** | Square root of mean squared error | Penalizes larger mistakes more strongly |
+| **Within ±5 minutes** | Share of predictions with absolute error at most five minutes | An operationally understandable tolerance measure |
+
+The main selection criterion was **MAE**, with RMSE and within-five-minute accuracy used for complementary evaluation.
 
 ---
 
-## 3. Error analysis and what remains hard
+## Exploratory findings and grouped error analysis
 
-Grouped validation diagnostics in [Notebook 07](notebooks/07_Grouped_Error_Analysis.ipynb) examined pickup hour, month, pickup zone, destination zone and zone-pair routes. Across the **15 busiest pickup zones**, Random Forest MAE ranged approximately **5.43–11.65 minutes**, revealing meaningful differences in difficulty across locations.
+### EDA before modeling
 
-**Key limits and threats to validity:**
+The exploratory analysis investigated trip counts, duration distribution, time-of-day patterns, seasonal distributions, missing values and schema variation.
 
-- **Destination-known assumption:** `DOLocationID` is treated as a stated destination known at pickup; the TLC records cannot establish when the passenger communicated it.
-- **Selection by target duration:** Filtering rides outside (0, 120] minutes means scores do not describe every taxi trip. In the two final evaluation periods, duration filtering removed approximately **1.54%** and **1.52%** of raw trips, respectively.
-- **Incomplete predictors:** Traffic, weather, incidents and within-zone road paths were not directly observed.
-- **Restricted test horizon:** November–December 2025 does not establish year-round generalization.
-- **Further research:** Reevaluate route-history features on a *new future* untouched test period, and compare them against the Random Forest on matched folds.
+- The training-period exploratory sample's trip durations were **right-skewed**: many short trips and a smaller long-duration tail.
+- Its descriptive duration summary included a median of **12.75 minutes**, 95th percentile **41.82 minutes**, and 99th percentile **67.50 minutes**, prior to later eligibility restrictions.
+- Pickup-hour median durations were generally higher in the afternoon than overnight in the exploratory sample.
+- Seasonal duration distributions were visualized descriptively. Those figures should **not** be mistaken for four-season held-out model evaluations.
+- Recorded trip distance was used diagnostically during exploration but excluded from pickup-time model predictors.
+
+### Error diagnostics of the selected Random Forest
+
+Notebook 07 assessed validation errors by several subgroup definitions:
+
+| Grouping | Saved groups |
+|---|---:|
+| Pickup hour | 24 |
+| Pickup month | 2 |
+| Pickup zone | 259 |
+| Destination zone | 260 |
+| Pickup–destination pair | 44,866 |
+
+Across the **15 highest-volume pickup zones**, the selected Random Forest's validation MAE ranged from approximately **5.43 to 11.65 minutes** (zone **237** near the lower end and zone **132** near the upper end). Some morning and afternoon hours also had larger errors than overnight periods. These associations are **not causal evidence** that congestion alone produced the differences, since actual traffic conditions were not measured.
+
+**Evidence:** [Grouped-error notebook](notebooks/07_Grouped_Error_Analysis.ipynb).
 
 ---
 
-## 4. Inspect the analysis in one click
+## Interpretation and limitations
 
-| Analysis | Evidence |
+**What the results support**
+
+- Calendar and categorical geography contain useful signal for trip-duration prediction, even without post-trip variables.
+- A compact Random Forest outperforms the studied median and tree baselines on the full September–October validation set.
+- A past-only historical route-duration statistic can substantially improve tree-based predictions on the tested development folds.
+- Period-specific and zone-specific error analysis is necessary: a single global MAE obscures where models struggle.
+
+**What these results do not establish**
+
+1. **Unfiltered population accuracy:** Duration-based cleaning omits genuine trips that may exceed 120 minutes; conclusions are restricted to the reported eligible population.
+2. **Fully verified pickup-time availability:** Destination zone is modeled as available at pickup, but the TLC dataset does not independently verify when that destination became known.
+3. **Causal mechanism:** Higher rush-hour or route errors do not independently establish that traffic, weather or incidents caused them.
+4. **Year-round held-out performance:** The final untouched test covers only **November–December 2025**. Seasonal model performance needs future-period evaluation.
+5. **Route feature as the final model:** The 37.3% gain is a **separate May–August development experiment**. It cannot be substituted for the Random Forest's **7.953-minute final test MAE**.
+6. **Statistical significance of the RF ablation:** A **0.000007-minute** fold difference does not support a meaningful superiority claim.
+
+**Next research steps:** Compare route-history features and Random Forest on matched forward folds; test on *new* chronological months not used in this project; integrate permitted pre-trip road-distance estimates or traffic and weather covariates; inspect model calibration and fairness of performance across zones. These are **proposed extensions**, not completed experiments.
+
+---
+
+## Evidence and project files
+
+All eight executed notebooks are linked in reading order. Each corresponds to a research phase; readers can navigate directly to the relevant experiment.
+
+| Research question or deliverable | Primary evidence |
 |---|---|
-| Source inventory and EDA | [01 · Exploration](notebooks/01_Exploratory_Data_Analysis.ipynb) |
-| Data quality and exclusion audit | [02 · Cleaning](notebooks/02_Data_Cleaning.ipynb) |
-| Chronological splits and purging | [03 · Splits](notebooks/03_Chronological_Splits.ipynb) |
-| Median and Decision Tree baselines | [04 · Baselines](notebooks/04_Baseline_Models_Nikish.ipynb) |
-| RF search and full/compact ablation | [05 · Random Forest](notebooks/05_Random_Forest_Feature_Selection.ipynb) |
-| Locked RF test and metrics | [06 · Final test](notebooks/06_Final_Model_And_Test.ipynb) |
-| Grouped-error diagnostics | [07 · Error analysis](notebooks/07_Grouped_Error_Analysis.ipynb) |
-| Historical origin–destination feature | [08 · Route feature](notebooks/08_Route_History_Experiment.ipynb) |
+| What does the raw data look like? | [01 · Exploratory data analysis](notebooks/01_Exploratory_Data_Analysis.ipynb) |
+| What was excluded and why? | [02 · Cleaning and auditing](notebooks/02_Data_Cleaning.ipynb) |
+| How were future labels isolated? | [03 · Chronological splitting](notebooks/03_Chronological_Splits.ipynb) |
+| How strong are the initial baselines? | [04 · Median and Decision Tree](notebooks/04_Baseline_Models_Nikish.ipynb) |
+| How was the Random Forest selected? | [05 · Forest tuning and feature comparison](notebooks/05_Random_Forest_Feature_Selection.ipynb) |
+| What happened on the final held-out months? | [06 · Frozen model evaluation](notebooks/06_Final_Model_And_Test.ipynb) |
+| Where are errors concentrated? | [07 · Grouped error analysis](notebooks/07_Grouped_Error_Analysis.ipynb) |
+| Does historical route context help? | [08 · Past-only geographic features](notebooks/08_Route_History_Experiment.ipynb) |
 
-### Team contributions
+**Machine-readable results:** [Full validation comparisons](results/validation_model_comparison.csv) · [Final test metrics](results/final_model/final_test_metrics.csv) · [Frozen selection](results/final_model/frozen_model_selection.json) · [Route-feature metrics](results/route_feature_summary.csv) · [RF specification](results/rf_selected_config.json).
 
-| Contributor | Primary completed responsibilities |
+**Rendered summary figures:** [Model comparison](figures/validation_mae.svg) · [Locked test](figures/final_test_mae.svg) · [Route-history comparison](figures/route_history_mae.svg).
+
+The formal **final report PDF, presentation PowerPoint and additional exported charts/audits** are included in the team's separate Canvas submission package; **they have not yet been uploaded to this GitHub repository**. The README intentionally points only to repository files that are available here.
+
+### Team responsibilities
+
+| Researcher | Completed contribution |
 |---|---|
-| **Dhiraj Karki** | Data inventory, exploratory analysis, sequential cleaning audits, chronological splits (Notebooks 01–03) |
-| **Nikish Bastola** | Median and tree baselines, final-model evaluation, grouped errors, route-history experiment, report integration (04, 06–08) |
-| **Nojan Devkota** | Random Forest implementation and hyperparameter tuning; forward folds and full-versus-compact comparison (05) |
+| **Dhiraj Karki (zkx14)** | TLC acquisition and source inventory; EDA and charts; sequential cleaning, monthly auditing and chronological partitions (Notebooks 01–03) |
+| **Nikish Bastola (pjd64)** | Median and Decision Tree baselines; final-model evaluation; grouped error and historical route-duration analyses; interpretation and report integration (Notebooks 04, 06–08) |
+| **Nojan Devkota (fwk14)** | Random Forest implementation and hyperparameter tuning; forward-fold evaluation and full-versus-compact feature analysis (Notebook 05) |
 
 ---
 
-## 5. Reproduction and data access
+## Reproducibility
 
-**Data:** Official [NYC TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page), monthly Yellow Taxi Parquet files from **January 2024 through December 2025**. The raw and processed full datasets are intentionally **not committed** because of their size.
+### 1. Environment
 
-1. Follow [DATASET_ACCESS.md](DATASET_ACCESS.md) or the [24-file download manifest](data_manifest/NYC_TLC_2024_2025_download_manifest.csv) to obtain the source records and taxi-zone lookup.
-2. Use **Python 3.12** and install the pinned packages in [requirements.txt](requirements.txt).
-3. From the repository's root directory, run the eight notebooks in order. The expected locations include `data/raw/`, `data/reference/`, and generated `data/cleaned/` and `data/splits/`. Substantial local memory, storage, and processing time may be needed.
-4. Compare generated output with the tracked [validation](results/validation_model_comparison.csv), [test](results/final_model/final_test_metrics.csv), and [route-feature](results/route_feature_summary.csv) summaries.
+- **Python:** 3.12
+- **Packages:** [Pinned requirements](requirements.txt) — pandas, NumPy, PyArrow, matplotlib, scikit-learn and ipykernel.
+- **Storage/compute:** The full raw and intermediate Parquet corpus is large. Reserve adequate storage, memory and execution time. Do not expect the source dataset to fit inside a GitHub repository.
 
-**Available repository evidence:** executed notebooks, selected model/result files and three summary figures. The complete Canvas submission package contains the final report, presentation, and additional exported audits/plots; those attachments have not yet been uploaded to this repository.
+### 2. Get the data
 
-### References
+- [Official NYC TLC trip-record portal](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page).
+- [Dataset access and download guide](DATASET_ACCESS.md).
+- [24-month source manifest](data_manifest/NYC_TLC_2024_2025_download_manifest.csv).
+- [Taxi zone lookup](https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv).
+- [TLC Yellow Taxi data dictionary](https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_trip_records_yellow.pdf).
 
-- NYC Taxi & Limousine Commission. [TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page).
-- NYC TLC. [Yellow Taxi Trip Records Data Dictionary](https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_trip_records_yellow.pdf).
-- [scikit-learn documentation](https://scikit-learn.org/stable/).
+The study uses **all 24 Yellow Taxi monthly Parquet files**, January 2024–December 2025. Full original and cleaned trip tables are **linked, not committed**, because of their size.
 
-*CS 4347 final project · Fall 2026. All reported comparisons are labeled by evaluation period to distinguish development results from held-out test results.*
+### 3. Run in chronological analysis order
+
+From the repository root:
+
+```bash
+python -m venv .venv
+# Windows:
+.venv\Scripts\activate
+# macOS/Linux:
+# source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+Place downloads under `data/raw/` and the zone lookup under `data/reference/` as described in [DATASET_ACCESS.md](DATASET_ACCESS.md). Then run notebooks **01 through 08** in their numeric order, using the **repository root as the working directory**. Generated intermediate datasets are expected in locations including `data/cleaned/` and `data/splits/`.
+
+**Reproduction caveat:** Raw input downloads and substantial intermediate partitions are not versioned here. Full-scale recomputation will require access to the archived TLC releases and sufficient machine resources; this repository provides the scripts/notebooks, selected machine-readable outputs and source manifest rather than a one-command packaged dataset.
+
+### 4. Validate the numbers
+
+Compare the new outputs to:
+
+- [September–October comparison](results/validation_model_comparison.csv): **median 9.795; tree 8.005; RF 7.715 min MAE**.
+- [Frozen November–December test](results/final_model/final_test_metrics.csv): **RF 7.953 min MAE**, **11.936 min RMSE**, **44.40% within ±5 min**.
+- [May–August paired experiment](results/route_feature_summary.csv): **tree 7.403 → 4.641 min MAE**.
+
+Do not use the final test partition for any new tuning or model changes; report new experiments on appropriately separated future data instead.
+
+---
+
+## References
+
+1. New York City Taxi and Limousine Commission. [TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page), Yellow Taxi monthly Parquet releases.
+2. NYC TLC. [Yellow Taxi Trip Records Data Dictionary](https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_trip_records_yellow.pdf).
+3. NYC TLC. [Taxi Zone Lookup and documentation](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page).
+4. Scikit-learn developers. [DecisionTreeRegressor](https://scikit-learn.org/stable/modules/generated/sklearn.tree.DecisionTreeRegressor.html) and [RandomForestRegressor](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.RandomForestRegressor.html).
+
+---
+
+**Research record:** Fall 2026 CS 4347 final project. The README distinguishes model selection, held-out evaluation and follow-up development experiments so that no result is represented as evidence from a test period on which it was not measured.
